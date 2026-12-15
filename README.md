@@ -186,6 +186,71 @@ field within the Uptime Kuma status page editor.
 No Docker restart, Home Assistant configuration changes or
 modifications to Uptime Kuma application files are required.
 
+## ⚙️ Home Assistant Heartbeat Implementation
+
+The heartbeat monitor independently verifies that Home Assistant
+continues to execute scheduled automations and communicate with
+Uptime Kuma.
+
+The implementation requires only one automation and one REST
+command. No additional sensors, helpers or custom integrations
+are required.
+
+### Key features
+
+- Automatic heartbeat transmission every 60 seconds.
+- Missing heartbeat detection after approximately 180 seconds.
+- Independent DOWN and UP email notifications.
+- Automatic recovery detection.
+- Protected Push URL using Home Assistant secrets.
+- No dependency on individual device or sensor health.
+- Minimal Home Assistant configuration.
+
+### Configuration parameters
+
+| Parameter | Value |
+| :--- | :--- |
+| Heartbeat transmission interval | 60 seconds |
+| Uptime Kuma heartbeat tolerance | 180 seconds |
+| REST command timeout | 10 seconds |
+| Monitor type | Push |
+| Retries | 0 |
+| Repeat DOWN notifications | Disabled |
+| Automation mode | Single |
+| HTTP request method | GET |
+
+### Download and installation
+
+| Resource | Description |
+| :--- | :--- |
+| [Heartbeat Automation](home_assistant/packages/smart_home_uptime_kuma_heartbeat.yaml) | Scheduled Home Assistant automation |
+| [REST Command](home_assistant/rest_command/uptime_kuma_heartbeat.yaml) | HTTP heartbeat transmission |
+| [Secrets Example](home_assistant/secrets.example.yaml) | Example protected Push URL configuration |
+| [Installation and Configuration Guide](home_assistant/README.md) | Complete installation, configuration, testing and troubleshooting instructions |
+
+The installation guide explains how to:
+
+- Create a Push monitor in Uptime Kuma.
+- Obtain the automatically generated Push URL.
+- Configure Home Assistant secrets.
+- Install the automation and REST command.
+- Validate the Home Assistant configuration.
+- Verify successful heartbeat transmission.
+- Perform controlled failure and recovery tests.
+
+### Security considerations
+
+The Push URL contains a unique token that must be treated
+as a credential. Never publish the actual URL or token in
+a public repository, screenshot or log file.
+
+Store the URL in Home Assistant's `secrets.yaml` file.
+Using secrets prevents accidental disclosure in shared
+configuration files but does not encrypt network traffic.
+
+A successful heartbeat demonstrates continued scheduled
+execution and communication, not complete system health.
+
 ## What you need
 
 - Home Assistant.
