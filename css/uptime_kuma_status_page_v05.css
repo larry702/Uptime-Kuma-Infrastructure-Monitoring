@@ -1,0 +1,146 @@
+/* =========================================================
+   UPTIME KUMA - CUSTOM STATUS PAGE
+   Revision: v05
+   Date: 2026-12-03
+
+   Revision history:
+   v01 - Original custom status page styling.
+   v02 - Remove unconditional green banner styling.
+   v03 - Restore white text and neutral left border.
+   v04 - Add status-dependent colours; correct success icon
+         selector from circle-check to check-circle.
+   v05 - Consolidate revision history and verification notes.
+         No functional CSS changes.
+
+   Verification: green, amber and neutral fallback observed.
+   Recovery to green verified after controlled HTTP port test.
+   Red verified in subsequent controlled all-DOWN test.
+   Scheduled maintenance remains untested.
+   Public edition: comments only; styling unchanged.
+   ========================================================= */
+
+/* ================= START CUSTOM CSS ================= */
+
+/* Page background: dark, but not pitch black */
+body {
+  background: #0d1117 !important;
+}
+
+/* Title */
+.title-flex {
+  font-size: 2.4rem;
+  font-weight: 700;
+  color: #ffffff !important;
+}
+
+/* Cards: clearly lighter than the page, with a visible border */
+.shadow-box {
+  background: #1c2330 !important;
+  border: 1px solid #3a4556 !important;
+  border-radius: 14px !important;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.shadow-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .5) !important;
+}
+
+/* Status banner: dynamic monitoring colours */
+/* Default: neutral / unknown */
+.overall-status {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: #ffffff !important;
+  border-left: 8px solid #64748b !important;
+}
+
+/* GREEN - All systems operational (verified) */
+.overall-status:has(.ok[data-icon="check-circle"]) {
+  background: #173b27 !important;
+  border: 1px solid #2f8a55 !important;
+  border-left: 8px solid #5cdd8b !important;
+}
+
+/* AMBER - Partially degraded service (verified) */
+.overall-status:has(.warning) {
+  background: #422d12 !important;
+  border: 1px solid #ca8a04 !important;
+  border-left: 8px solid #eab308 !important;
+}
+
+/* RED - All monitors down (verified) */
+.overall-status:has(.danger) {
+  background: #451a1a !important;
+  border: 1px solid #dc2626 !important;
+  border-left: 8px solid #ef4444 !important;
+}
+
+/* BLUE - Scheduled maintenance (verification deferred) */
+.overall-status:has(.status-maintenance) {
+  background: #172b46 !important;
+  border: 1px solid #2563eb !important;
+  border-left: 8px solid #60a5fa !important;
+}
+
+/* Description: bigger and brighter */
+[data-testid="description"],
+[data-testid="description"] p {
+  font-size: 1.2rem !important;
+  color: #e6edf3 !important;
+}
+
+/* Group headings */
+.group-title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #6ee7a0 !important;
+}
+
+/* Monitor names */
+.item-name {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #ffffff !important;
+}
+
+/* Taller heartbeat bars */
+.heartbeat-canvas {
+  height: 34px !important;
+}
+
+/* Footer text: bigger and brighter */
+[data-testid="footer-text"],
+[data-testid="footer-text"] p {
+  font-size: 1rem !important;
+  color: #e6edf3 !important;
+}
+
+/* Last Updated / Refresh line: readable but quieter */
+.refresh-info,
+.refresh-info div {
+  font-size: 0.9rem !important;
+  color: #9aa4b2 !important;
+}
+
+/* Time labels under the bars (1h / now) */
+.word {
+  color: #c9d1d9 !important;
+  font-size: 0.85rem !important;
+}
+
+/* Uptime percentage badges: a little bigger */
+.item .badge {
+  font-size: 0.85rem !important;
+  padding: 0.4em 0.75em !important;
+}
+
+/* Row hover: subtle lighter highlight */
+.item:hover {
+  background: #263041 !important;
+  border-radius: 10px;
+}
+
+/* ================= STOP CUSTOM CSS ================== */
