@@ -1,0 +1,24 @@
+# =============================================================================
+# UPTIME KUMA — HOME ASSISTANT HEARTBEAT
+# Revision: v01 (public example)
+# Location: /config/packages/smart_home_uptime_kuma_heartbeat.yaml
+# Purpose: Send an unconditional heartbeat every minute.
+# Requires: rest_command.uptime_kuma_heartbeat and a configured Push monitor.
+# No sensors or helpers are created. See ../README.md for installation.
+# =============================================================================
+automation:
+  - id: 8e68f4d2-17b9-4c35-a682-91f07e3d52bc
+    alias: "Uptime Kuma - Home Assistant Heartbeat"
+    description: >
+      Transmits an independent heartbeat to Uptime Kuma every
+      60 seconds without evaluating individual component health.
+    triggers:
+      # Execute at second zero of every minute.
+      - trigger: time_pattern
+        minutes: "/1"
+        seconds: "0"
+    # Never suppress the heartbeat because an individual device is unhealthy.
+    conditions: []
+    actions:
+      - action: rest_command.uptime_kuma_heartbeat
+    mode: single

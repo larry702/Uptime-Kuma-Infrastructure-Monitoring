@@ -1,0 +1,12 @@
+# =============================================================================
+# UPTIME KUMA — HEARTBEAT REST COMMAND
+# Revision: v01 (public example)
+# Location: /config/rest_command/uptime_kuma_heartbeat.yaml
+# Requires: rest_command: !include_dir_merge_named rest_command/
+# Requires: uptime_kuma_heartbeat_url in secrets.yaml
+# =============================================================================
+uptime_kuma_heartbeat:
+  url: !secret uptime_kuma_heartbeat_url
+  method: GET
+  # Request timeout, not the missing-heartbeat tolerance.
+  timeout: 10
