@@ -142,6 +142,50 @@ These are investigation starting points, not definitive root-cause diagnoses.
 | Targeted Recorder exclusion | Avoids duplicating routine heartbeat state history |
 | Minimal HA configuration | Requires one automation and one REST command, with no new sensors or helpers |
 
+## 🎨 Custom Status Page CSS
+
+The Uptime Kuma status page featured in this project uses a
+custom CSS stylesheet designed to improve readability, visual
+contrast and the recognition of infrastructure monitoring states.
+
+### Key features
+
+- Dark background with contrasting monitor cards.
+- Larger, more readable titles and monitor names.
+- Enhanced heartbeat bars and uptime percentage badges.
+- Dynamic status-dependent banner colours.
+- Improved description, footer and refresh information.
+- Subtle card and monitor row hover effects.
+
+### Status-dependent colours
+
+| Colour | Monitoring state | Verification |
+| :--- | :--- | :--- |
+| 🟢 Green | All monitors operational | Verified |
+| 🟠 Amber | Partially degraded service | Verified |
+| 🔴 Red | All monitors down | Verified |
+| 🔵 Blue | Scheduled maintenance | Not tested |
+| ⚪ Grey | Neutral fallback | Observed |
+
+The stylesheet responds to Uptime Kuma's native monitoring
+states. It does not modify monitoring logic, availability
+calculations, check intervals or notifications.
+
+### Download and installation
+
+| Resource | Description |
+| :--- | :--- |
+| [Custom CSS v05](css/uptime_kuma_status_page_v05.css) | Complete, ready-to-use stylesheet |
+| [Installation and Customisation Guide](css/README.md) | Step-by-step installation, CSS explanations, compatibility, verification and rollback instructions |
+
+**Tested Uptime Kuma version:** 2.5.6
+
+The stylesheet is installed directly into the **Custom CSS**
+field within the Uptime Kuma status page editor.
+
+No Docker restart, Home Assistant configuration changes or
+modifications to Uptime Kuma application files are required.
+
 ## What you need
 
 - Home Assistant.
