@@ -99,15 +99,15 @@ A successful heartbeat is evidence of continued execution, not proof of complete
 
 The customised status page uses green, amber and red banners to distinguish monitored availability states.
 
-![Partially degraded service](images/status_page_degraded.png)
+![Partially degraded service](../images/status_page_degraded.png)
 
 *Figure 4: Partial degradation — HTTP and heartbeat monitors report DOWN while database monitoring remains operational.*
 
-![All monitors reporting down](images/status_page_all_down.png)
+![All monitors reporting down](../images/status_page_all_down.png)
 
 *Figure 5: Degraded service — all three monitors report DOWN during controlled testing.*
 
-![Recovered infrastructure status](images/status_page_recovered.png)
+![Recovered infrastructure status](../images/status_page_recovered.png)
 
 *Figure 6: Recovery following the partial-degradation test — all monitors return to UP while previous failures remain visible in the history.*
 
