@@ -276,7 +276,7 @@ HTTP monitoring does not verify every automation or integration. SQL monitoring 
 | Status page CSS | v05 |
 | Green, amber and red banners | Verified |
 | Scheduled maintenance banner | Not verified |
-| Public engineering documentation | In preparation |
+| Public engineering documentation | Complete |
 
 ## Documentation
 
