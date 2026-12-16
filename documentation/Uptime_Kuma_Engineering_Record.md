@@ -1,178 +1,178 @@
 # Uptime Kuma — Independent Infrastructure Monitoring
 
-Home Assistant monitors my smart home. But what monitors Home Assistant when Home Assistant itself stops working?
+**Revision:** v01 — public edition  
+**Date:** 15 December 2026  
+**Status:** Operational baseline; public documentation review pending  
+**Documented Uptime Kuma version:** 2.5.6
 
-This project uses Uptime Kuma on a separate physical host to independently check Home Assistant availability, database connectivity and scheduled automation execution.
+## 01 — Purpose and scope
 
-![Uptime Kuma operational status page](images/status_page_operational.png)
+Home Assistant cannot reliably report its own complete failure. An independent observer on a separate physical host checks three complementary functions: HTTP availability, database query execution and scheduled heartbeat delivery. This is an additional monitoring layer, not a replacement for existing device monitoring.
 
-*Figure 1: All three infrastructure monitors operational.*
+This public record summarises the engineering decisions and observed commissioning evidence. Installation details are maintained in the [heartbeat guide](../home_assistant/README.md) and [CSS guide](../css/README.md). Private deployment records are deliberately excluded.
 
-## The problem
+## 02 — Engineering principles
 
-Home Assistant provides extensive device and sensor monitoring, but cannot reliably report its own complete failure. A successful web response also does not necessarily mean that scheduled automations are executing or that the database is accessible.
+- Absence of evidence is not evidence of health.
+- Monitoring evidence must satisfy appropriate validity and freshness requirements.
+- Recovery requires positive evidence that the monitored function works again.
+- Trustworthy primary evidence takes precedence over indirect indications.
+- Loss of monitoring visibility must not silently imply health.
+- Add monitoring only where it addresses a meaningful gap.
 
-Three complementary monitors address these gaps without replacing existing monitoring.
-
-## How it works
+## 03 — Architecture
 
 ```mermaid
 flowchart TD
-    subgraph HA[Home Assistant host — UPS A]
-        H[Home Assistant HTTP service]
-        D[MariaDB service]
-        A[Scheduled heartbeat automation]
-        R[REST command]
-        A --> R
-    end
-    subgraph K[Independent Docker host — UPS B]
-        subgraph U[Uptime Kuma]
-            W[HTTP monitor]
-            S[SQL monitor]
-            P[Push monitor]
-        end
-        V[Status page]
-        E[SMTP notifications]
-        W --> V
-        S --> V
-        P --> V
-        W --> E
-        S --> E
-        P --> E
-    end
-    W -->|HTTP GET| H
-    S -->|SELECT 1| D
-    R -->|Heartbeat every 60 seconds| P
-    classDef controller fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef equipment fill:#fef3c7,stroke:#d97706,color:#451a03
-    classDef monitor fill:#dcfce7,stroke:#16a34a,color:#14532d
-    class W,S,P controller
-    class H,D equipment
-    class V,E monitor
+  subgraph A[Home Assistant host — UPS A]
+    H[HTTP service]
+    D[MariaDB]
+    T[Scheduled automation] --> R[REST command]
+  end
+  subgraph B[Independent Docker host — UPS B]
+    W[HTTP monitor]
+    S[SQL monitor]
+    P[Push monitor]
+    W --> V[Status page]
+    S --> V
+    P --> V
+    W --> E[SMTP notifications]
+    S --> E
+    P --> E
+  end
+  W -->|HTTP GET| H
+  S -->|SQL query| D
+  R -->|Heartbeat| P
 ```
 
-*Figure 2: Independent infrastructure monitoring architecture. Arrows between hosts indicate request initiation.*
+Arrows between hosts indicate request initiation. Separate physical hosts and UPS protection reduce common failure dependencies, but shared network equipment, power and SMTP delivery remain potential failure points. Uptime Kuma runs in Docker on a Synology NAS; version 2.5.6 was verified during commissioning.
 
-Uptime Kuma runs in Docker on a separate physical host with independent UPS protection. It initiates HTTP and SQL checks, while Home Assistant initiates heartbeat transmissions.
+## 04 — Monitor design
 
-| Monitor | What it verifies | Normal interval |
-|---|---|---|
-| HTTP | Successful Home Assistant web response | 60 seconds |
-| SQL | Database connectivity, authentication and query execution | 60 seconds |
-| Push | Scheduled heartbeat execution and delivery | 60-second transmission; 180-second tolerance |
+| Monitor | Evidence | Normal interval | Limitation |
+|---|---|---|---|
+| HTTP | Successful application web response | 60 seconds | Does not establish automation execution |
+| SQL | Connectivity, authentication and query execution | 60 seconds | Does not establish Recorder writes or database integrity |
+| Push | Scheduled automation and outbound delivery | 60-second transmission; 180-second tolerance | Does not establish complete system health |
 
-The SQL monitor uses a dedicated minimum-privilege account and a lightweight query:
+HTTP saved settings included two retries, a 30-second retry interval and disabled repeat DOWN notifications. The Push monitor uses zero retries and disabled repeat DOWN notifications. The 180-second tolerance is not a guaranteed elapsed time from the moment an automation is disabled; it depends on the last received heartbeat and monitor scheduling.
+
+## 05 — Database security
+
+The SQL monitor uses a dedicated account and the read-only query:
 
 ```sql
 SELECT 1 AS health_check;
 ```
 
-No access to Recorder tables is required for this check.
+No Recorder table access is needed. Effective grant inspection during commissioning showed only USAGE, with no additional database privileges displayed. The original account permitted a wildcard source host, making network restrictions particularly important. Do not reuse the Home Assistant database password. Restrict database access to trusted networks and protect credentials.
 
-## Heartbeat monitoring
+## 06 — Heartbeat design and implementation
 
-A single unconditional Home Assistant automation sends a heartbeat every minute. Uptime Kuma detects missing heartbeats using a 180-second tolerance. Individual device faults do not deliberately suppress heartbeat transmission.
+A single unconditional automation executes at second zero of each minute. Device-health conditions were deliberately rejected: a failed device must not prevent a heartbeat from reporting continued scheduled execution. The REST command uses GET and a 10-second request timeout. Single execution mode avoids overlapping runs. The timeout is distinct from the Push monitor tolerance.
 
-```mermaid
-sequenceDiagram
-    participant H as Home Assistant
-    participant K as Uptime Kuma
-    participant E as Email notifications
-    H->>K: Scheduled heartbeat
-    H->>K: Next heartbeat (60 seconds later)
-    Note over H,K: Heartbeat automation disabled for controlled test
-    Note over K: No heartbeat within configured tolerance
-    K->>E: DOWN notification
-    Note over H,K: Heartbeat automation re-enabled
-    H->>K: Next scheduled heartbeat
-    K->>E: UP notification
-    Note over H,K: Recovery positively established
+The [package](../home_assistant/packages/smart_home_uptime_kuma_heartbeat.yaml) and [REST command](../home_assistant/rest_command/uptime_kuma_heartbeat.yaml) are separate files. Home Assistant does not automatically discover these files merely because they are placed in directories. The directory-based installation requires the following entries in configuration.yaml (merge with existing keys, never duplicate them):
+
+```yaml
+homeassistant:
+  packages: !include_dir_named packages/
+
+rest_command: !include_dir_merge_named rest_command/
 ```
 
-*Figure 3: Heartbeat failure detection and automatic recovery, based on the controlled heartbeat acceptance test.*
+Without the relevant include or equivalent configuration, the automation or REST action will not be loaded. A successful configuration check alone does not establish that the intended automation exists. During commissioning an empty package passed validation; the missing code was installed and the live entity subsequently verified.
 
-In the original controlled test, the missing heartbeat was detected approximately three minutes after disabling the automation. Recovery was observed approximately one minute after re-enabling it. HTTP and SQL monitors remained operational. Both email notifications were received. Timings were recorded to minute precision.
+The Push URL is generated by Uptime Kuma and stored under `uptime_kuma_heartbeat_url` in secrets.yaml. Its hostname identifies the network-accessible service as seen from Home Assistant, not necessarily the container itself. For typical Docker port publishing, use the reachable host address and published port. Preserve the generated endpoint and token. See the [non-working example](../home_assistant/secrets.example.yaml).
 
-A successful heartbeat is evidence of continued execution, not proof of complete system health.
+The token permits heartbeat submission and must be treated as a credential. Secrets reduce accidental disclosure but do not encrypt HTTP traffic. Use HTTPS where supported and restrict network access. Rotate exposed tokens and verify delivery afterwards.
 
-## Failure detection and recovery
+## 07 — Recorder design
 
-The customised status page uses green, amber and red banners to distinguish monitored availability states.
+Only the heartbeat automation was excluded from Recorder state history; existing policies were preserved. Kuma already maintains heartbeat history. A read-only query returned zero state rows for the excluded entity. The temporary diagnostic SQL sensor was subsequently removed, and existing SQL sensors returned numeric values after restart.
 
-![Partially degraded service](../images/status_page_degraded.png)
+This verifies the scoped state-history exclusion, not all database writes or measured storage savings. Live automation state, last-triggered information, recent traces and Kuma history remain useful. The exact post-restart Recorder write timing was not established.
 
-*Figure 4: Partial degradation — HTTP and heartbeat monitors report DOWN while database monitoring remains operational.*
+## 08 — Notification and recovery policy
 
-![All monitors reporting down](../images/status_page_all_down.png)
+Each monitor has its own SMTP notification assignment. DOWN and UP messages were received during controlled tests. Plain-text guidance was preferred over conditional templates because actual status formatting differed from initial assumptions. Heartbeat test emails were inspected and did not disclose the Push token.
 
-*Figure 5: Degraded service — all three monitors report DOWN during controlled testing.*
+Intentional maintenance may generate DOWN and UP messages; no automatic suppression was introduced. A restart completing is not sufficient recovery evidence: the corresponding monitor must receive a successful result.
 
-![Recovered infrastructure status](../images/status_page_recovered.png)
+## 09 — Commissioning evidence
 
-*Figure 6: Recovery following the partial-degradation test — all monitors return to UP while previous failures remain visible in the history.*
-
-These screenshots illustrate controlled monitoring tests, not evidence of actual production infrastructure outages. Recovery following the all-DOWN test was also confirmed by the operator. Displayed uptime percentages include test activity and are not a production reliability benchmark.
-
-## Understanding monitor states
-
-| HTTP | SQL | Push | Initial investigation |
-|---|---|---|---|
-| UP | UP | UP | Normal monitored availability |
-| UP | DOWN | UP | Database service, authentication or connectivity |
-| UP | UP | DOWN | Heartbeat automation, REST command or outbound communication |
-| DOWN | UP | DOWN | Home Assistant service or communication failure |
-| DOWN | DOWN | DOWN | Shared host, network or power problem |
-| DOWN | UP | UP | HTTP endpoint or incoming communication problem |
-
-These are investigation starting points, not definitive root-cause diagnoses.
-
-## Features
-
-| Feature | Purpose |
+| Test | Observed result |
 |---|---|
-| Independent monitoring | Detects failures outside Home Assistant's own reporting mechanisms |
-| HTTP availability | Verifies application-level web response |
-| SQL availability | Verifies authentication and lightweight query execution |
-| Scheduled heartbeat | Verifies scheduled execution and outbound communication |
-| Dedicated email notifications | Reports DOWN and UP events independently of Home Assistant |
-| Positive recovery verification | Requires successful monitoring evidence before declaring recovery |
-| Custom status page | Provides a clear visual overview of monitored availability |
-| Minimum-privilege SQL account | Avoids unnecessary database access |
-| Protected Push URL | Stores the heartbeat URL in Home Assistant secrets |
-| Targeted Recorder exclusion | Avoids duplicating routine heartbeat state history |
-| Minimal HA configuration | Requires one automation and one REST command, with no new sensors or helpers |
+| HTTP target changed to a confirmed unused port | DOWN and email; UP and email after restoration |
+| SQL target changed to a confirmed unused port | DOWN and email; UP and email after restoration |
+| Manual heartbeat action | Successful delivery and UP state |
+| Automatic heartbeat | Consecutive successful arrivals observed |
+| Heartbeat automation disabled | DOWN and email approximately three minutes later |
+| Heartbeat automation re-enabled | UP and email approximately one minute later |
+| Effective SQL grants | USAGE only; no additional database privileges displayed |
+| Recorder state-history query | Zero rows for excluded automation |
 
-## What you need
+The HTTP and SQL tests did not deliberately stop the production services. During the isolated heartbeat test both other monitors remained UP. Heartbeat timings were recorded to minute precision, not exact elapsed seconds. These results establish acceptance within the tested scope, not proof of every possible failure mode.
 
-- Home Assistant.
-- A separate host capable of running Uptime Kuma (this implementation uses Docker on a Synology NAS).
-- Network connectivity between both hosts.
-- MariaDB, if using the SQL monitor.
-- A working SMTP service for email notifications.
+## 10 — Status page engineering
 
-Separate UPS protection improves independence but does not eliminate shared network or power dependencies. Keep management and database services restricted to trusted networks. Protect the Push token as a credential; the original local HTTP implementation does not encrypt it in transit.
+The status page provides a visual overview of the three monitors. Initial unconditional green styling was rejected because it could misrepresent a failure. The stylesheet evolved to a neutral default border and conditional selectors based on native status elements. Revision v05 consolidated the styling documentation. The public edition retains the intended functional baseline.
 
-## Limitations
+| Banner | Meaning | Evidence |
+|---|---|---|
+| Green | All monitors UP | Verified |
+| Amber | Partial degradation | Verified |
+| Red | All monitors DOWN | Verified in subsequent controlled testing |
+| Blue | Scheduled maintenance | Not tested |
+| Grey border | Neutral fallback | Observed during selector development |
 
-HTTP monitoring does not verify every automation or integration. SQL monitoring does not verify Recorder writes or database integrity. Heartbeat monitoring does not establish complete component health. Uptime Kuma itself and its notification delivery path remain potential points of failure.
+![Operational](../images/status_page_operational.png)
 
-## Project status
+![Partial degradation](../images/status_page_degraded.png)
 
-| Item | Status |
+![All monitors down](../images/status_page_all_down.png)
+
+![Recovery](../images/status_page_recovered.png)
+
+The screenshots show controlled tests, not production outages. Uptime percentages include commissioning activity. Amber does not necessarily indicate low severity. During commissioning, reversed status-page labels were corrected by removing and re-adding the affected page entries without replacing the monitors or Push token. Verify labels against actual monitor identities.
+
+See [CSS v05](../css/uptime_kuma_status_page_v05.css) and its [installation guide](../css/README.md). CSS affects presentation only and depends on internal application markup and browser support for `:has()`.
+
+## 11 — Backup and restoration evidence
+
+The private deployment uses scheduled Docker data backups and secondary NAS replication. A dated database copy was inspected on both NAS devices and matching SHA-256 checksums established byte-for-byte equality for that database file, not the entire backup tree.
+
+A later isolated restoration review verified matching database checksums, recursive directory comparison, SQLite `PRAGMA integrity_check` returning `ok`, and three active monitor records. A separate writable copy was started using the production image without network access or published ports. Kuma connected to SQLite and became healthy. Remote checks failed as expected under isolation. Temporary resources were removed and production remained healthy.
+
+This was an isolated restore verification, not a production overwrite. Restored UI login, email delivery, subsequent secondary replication, retention, full backup completion before sync and off-site protection were not established. Replication can propagate deletion; backups contain credentials and require protected access. Never restore over live SQLite files.
+
+## 12 — Diagnostic approach
+
+| Observation | Initial investigation |
 |---|---|
-| Uptime Kuma version at documented commissioning | 2.5.6 |
-| Implementation | Operational |
-| HTTP, SQL and heartbeat acceptance tests | Passed within tested scope |
-| DOWN and UP email verification | Passed for all three monitors |
-| Status page CSS | v05 |
-| Green, amber and red banners | Verified |
-| Scheduled maintenance banner | Not verified |
-| Public engineering documentation | In preparation |
+| HTTP UP, SQL DOWN, Push UP | Database connectivity, authentication or query execution |
+| HTTP UP, SQL UP, Push DOWN | Automation, REST action or outbound communication |
+| HTTP DOWN, SQL UP, Push DOWN | Home Assistant service or communication path |
+| All DOWN | Shared host, network or power dependency |
+| HTTP DOWN, SQL UP, Push UP | HTTP endpoint or incoming communication |
 
-## Documentation
+These are starting points, not root-cause diagnoses. Inspect the live automation state and last-triggered attribute, then confirm actual Kuma receipt. A manual REST action can test delivery but must not be used during automatic recovery timing tests. Collect evidence before restarting multiple systems. Do not share traces containing the Push URL.
 
-A sanitised engineering record and illustrated technical manual are intended to accompany this project. They are not included in this initial README package.
+## 13 — Limitations and outstanding work
 
-## Feedback
+- Uptime Kuma cannot reliably report its own complete failure.
+- SMTP and shared infrastructure remain dependencies.
+- Actual production service shutdown tests are not claimed.
+- Scheduled maintenance CSS remains unverified.
+- Fresh installation of the public YAML package has not been tested.
+- Exact installed private package source comparison and final backup milestone are not independently established by this public record.
+- Full production restoration and off-site backup protection are not established.
 
-Suggestions and contributions are welcome. Please open an issue.
+Future monitoring expansion should address a genuine gap, not duplicate existing checks. Independent monitoring of Kuma and encrypted heartbeat transport are possible future considerations, not approved implementation changes.
+
+## 14 — Revision history
+
+| Revision | Date | Description |
+|---|---|---|
+| v01 | 2026-12-15 | Dedicated public engineering record derived from the private v04 baseline and subsequent documented status-page and publication work. |
+
+[Return to project README](../README.md)
