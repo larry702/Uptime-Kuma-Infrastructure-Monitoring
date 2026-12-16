@@ -280,7 +280,29 @@ HTTP monitoring does not verify every automation or integration. SQL monitoring 
 
 ## Documentation
 
-A sanitised engineering record and illustrated technical manual are intended to accompany this project. They are not included in this initial README package.
+Two complementary documents accompany this project.
+
+### Illustrated Technical Manual — P01
+
+A 31-page illustrated, step-by-step guide covering:
+
+- System architecture and deployment
+- HTTP, SQL and heartbeat monitoring
+- Independent email notifications
+- Custom status page configuration
+- Commissioning and acceptance testing
+- Troubleshooting, backup and recovery
+- Security and operational limitations
+
+[Read the Illustrated Technical Manual (PDF)](documentation/Uptime_Kuma_Illustrated_Technical_Manual_P01.pdf)
+
+### Engineering Record — v01
+
+The technical evidence behind the project, including design
+decisions, controlled failure testing, recovery verification
+and documented limitations.
+
+[Read the Engineering Record (Markdown)](documentation/Uptime_Kuma_Engineering_Record.md)
 
 ## Feedback
 
